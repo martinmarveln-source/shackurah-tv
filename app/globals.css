@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background: #0b0e14;
+  color: #eef0f5;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.no-sb {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-sb::-webkit-scrollbar {
+  display: none;
+}
