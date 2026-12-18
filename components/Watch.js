@@ -11,6 +11,7 @@ import {
   getFavs,
   href,
   isNigerianChannel,
+  isPremiumChannel,
   isRecentlyWorking,
   markWorking,
   saveProgress,
@@ -19,7 +20,7 @@ import {
 
 const offline = new Set();
 
-export default function Watch({ id, src, name, logo, cat, sub }) {
+export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium = false }) {
   const router = useRouter();
   const playerRef = useRef(null);
   const relRef = useRef([]);
@@ -70,10 +71,16 @@ export default function Watch({ id, src, name, logo, cat, sub }) {
 
   relRef.current = upNext;
 
+  const isPrem = premium || isPremiumChannel({ name });
+
   const skip = () => {
     offline.add(id);
-    showToast('This channel is offline, playing next...');
-    const next = relRef.current[0];
+    if (isPrem) {
+      showToast('This one na Premium, e no dey play free. Try Next >');
+    } else {
+      showToast('This channel is offline, playing next...');
+    }
+    const next = relRef.current.find((c) => !isPremiumChannel(c)) || relRef.current[0];
     if (next) {
       setTimeout(() => router.replace(href(next)), 1200);
     }

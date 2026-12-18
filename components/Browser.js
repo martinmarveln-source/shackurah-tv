@@ -11,6 +11,7 @@ import {
   getRecent,
   href,
   isNigerianChannel,
+  isPremiumChannel,
   isRecentlyWorking,
   markWorking,
   removeFav,
@@ -58,7 +59,7 @@ export default function Browser() {
   const [err, setErr] = useState('');
   const [sub, setSub] = useState('All');
   const [heroIdx, setHeroIdx] = useState(0);
-  const [fastMode, setFastMode] = useState(false);
+  const [fastMode, setFastMode] = useState(true);
   const [workingVersion, setWorkingVersion] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
@@ -196,7 +197,7 @@ export default function Browser() {
     return list.filter((c) => {
       if (sub !== 'All' && c.sub !== sub) return false;
       if (q && !c.name.toLowerCase().includes(q.toLowerCase())) return false;
-      if (fastMode && workingVersion >= 0 && !isRecentlyWorking(c.id, 5000)) return true; // keep visible, prioritize or filter in Watch
+      if (fastMode && workingVersion >= 0 && isPremiumChannel(c) && !isRecentlyWorking(c.id, 5000)) return false;
       return true;
     });
   }, [list, q, sub, fastMode, workingVersion]);
@@ -651,16 +652,15 @@ export default function Browser() {
         {/* ALL CHANNELS LAZY VIEW */}
         {tab === 'all' && (
           <section>
-            <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-xl font-bold text-white">All Channels</h2>
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search all channels..."
-                className="w-44 rounded-lg border border-line bg-panel px-3 py-1.5 text-xs text-white placeholder-white/40 outline-none focus:border-accent sm:w-64"
-              />
             </div>
-            <AllChannels q={q} />
+            <AllChannels
+              q={q}
+              fastMode={fastMode}
+              onToggleFast={toggleFastMode}
+              onCount={(n) => setCounts((p) => (p.all === n ? p : { ...p, all: n }))}
+            />
           </section>
         )}
 

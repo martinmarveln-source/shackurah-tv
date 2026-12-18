@@ -12,6 +12,8 @@ export default async function Page({ params, searchParams }) {
       logo={q.l || ''}
       cat={q.c || 'news'}
       sub={q.s || ''}
+      cc={q.cc || ''}
+      premium={q.p === '1'}
     />
   );
 }

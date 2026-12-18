@@ -1,10 +1,14 @@
 'use client';
 import Link from 'next/link';
 import Logo from './Logo';
-import { href, isNigerianChannel } from '../lib/store';
+import { countryFlag, href, isNigerianChannel, isPremiumChannel } from '../lib/store';
 
 export default function Card({ c, row, progress, onRemove }) {
   const isNg = isNigerianChannel(c);
+  const isPremium = isPremiumChannel(c);
+  const ccCode = c.cc ? c.cc.toUpperCase() : isNg ? 'NG' : '';
+  const flag = ccCode ? countryFlag(ccCode) : '';
+  const catBadge = c.catLabel || (c.cat && c.cat !== 'all' ? c.cat : '');
 
   return (
     <div className={`group relative ${row ? 'w-44 shrink-0 snap-start sm:w-52' : 'w-full'}`}>
@@ -12,9 +16,26 @@ export default function Card({ c, row, progress, onRemove }) {
         <div className="relative aspect-video overflow-hidden rounded-xl border border-line bg-panel shadow-md transition duration-200 group-hover:border-accent/70 group-hover:shadow-lg group-hover:shadow-black/50">
           <Logo src={c.logo} name={c.name} />
 
-          {isNg && (
-            <span className="absolute left-2 top-2 rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow">
-              🇳🇬 Nigeria
+          <div className="pointer-events-none absolute left-2 top-2 flex flex-wrap items-center gap-1">
+            {ccCode && (
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow ${
+                  ccCode === 'NG' ? 'bg-accent' : 'bg-black/75 backdrop-blur'
+                }`}
+              >
+                {flag} {ccCode}
+              </span>
+            )}
+            {catBadge && (
+              <span className="rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold capitalize leading-none text-white/90 backdrop-blur">
+                {catBadge}
+              </span>
+            )}
+          </div>
+
+          {isPremium && (
+            <span className="pointer-events-none absolute bottom-2 left-2 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-black shadow">
+              💎 Premium - May Not Play
             </span>
           )}
 
