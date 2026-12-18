@@ -8,11 +8,38 @@ const font = Outfit({ subsets: ['latin'] });
 
 export const metadata = {
   metadataBase: new URL('https://www.shackurahtv.name.ng'),
+  alternates: { canonical: '/' },
   title: 'Shackurah TV - Watch Live TV & Movies Online Free',
   description:
     'Watch live TV channels, sports, movies and series online free on Shackurah TV. Install app for Android & iOS. We do not host files.',
+  keywords: [
+    'Shackurah TV',
+    'watch live TV free',
+    'Nigerian TV channels online',
+    'Channels TV live',
+    'free live sports streaming',
+    'free live news TV',
+    'online TV PWA',
+    'watch movies and series free',
+  ],
   robots: 'index, follow',
   manifest: '/manifest.webmanifest',
+  openGraph: {
+    type: 'website',
+    url: 'https://www.shackurahtv.name.ng/',
+    siteName: 'Shackurah TV',
+    title: 'Shackurah TV - Watch Live TV & Movies Online Free',
+    description:
+      'Watch 11,500+ live TV channels including Nigerian, UK, and US news, sports, movies, series, and kids channels free on Shackurah TV.',
+    images: [{ url: '/icon-512.png', width: 512, height: 512, alt: 'Shackurah TV' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Shackurah TV - Watch Live TV & Movies Online Free',
+    description:
+      'Watch live Nigerian & international TV channels, sports, movies, and news free on Shackurah TV.',
+    images: ['/icon-512.png'],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
@@ -33,11 +60,24 @@ export const viewport = {
   themeColor: '#E50914',
 };
 
+const JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Shackurah TV',
+  url: 'https://www.shackurahtv.name.ng/',
+  applicationCategory: 'EntertainmentApplication',
+  operatingSystem: 'Android, iOS, Web',
+  description:
+    'Watch live TV channels, sports, movies, news, and Nigerian channels free on Shackurah TV.',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
         <meta name="monetag" content="2c8a05b4e4c1e33576082f32818ec56a" />
+        <script type="application/ld+json">{JSON.stringify(JSON_LD)}</script>
       </head>
       <body className={`${font.className} flex min-h-screen flex-col bg-ink text-white`}>
         <div className="flex-1">{children}</div>
