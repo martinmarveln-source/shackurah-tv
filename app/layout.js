@@ -2,6 +2,7 @@ import './globals.css';
 import Link from 'next/link';
 import { Outfit } from 'next/font/google';
 import AccessGate from '../components/AccessGate';
+import MonetagPopunder from '../components/MonetagPopunder';
 
 const font = Outfit({ subsets: ['latin'] });
 
@@ -42,6 +43,7 @@ export default function RootLayout({ children }) {
         <div className="flex-1">
           <AccessGate>{children}</AccessGate>
         </div>
+        <MonetagPopunder />
         <footer className="border-t border-line/80 bg-ink px-4 pb-24 pt-5 text-center text-xs text-white/50 sm:px-6 md:pb-6">
           <p className="mx-auto max-w-4xl leading-relaxed">
             © 2026 Shackurah TV. All rights reserved. Shackurah TV does not host any files on its
