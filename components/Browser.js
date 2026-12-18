@@ -9,6 +9,7 @@ import {
   getFavs,
   getProgressMap,
   getRecent,
+  getReportedSet,
   href,
   isNigerianChannel,
   isPremiumChannel,
@@ -227,7 +228,9 @@ export default function Browser() {
   }, [list, tab]);
 
   const filtered = useMemo(() => {
+    const reported = getReportedSet();
     return list.filter((c) => {
+      if (reported.has(c.id)) return false;
       if (sub !== 'All' && c.sub !== sub) return false;
       if (q && !c.name.toLowerCase().includes(q.toLowerCase())) return false;
       if (fastMode && workingVersion >= 0 && !isRecentlyWorking(c.id, 5000)) return true;

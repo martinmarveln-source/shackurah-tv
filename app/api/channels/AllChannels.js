@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Card, { SkeletonCard } from '../../../components/Card';
-import { countryFlag, getFavs } from '../../../lib/store';
+import { countryFlag, getFavs, getReportedSet } from '../../../lib/store';
 
 const CATEGORIES = ['All', 'News', 'Sports', 'Movies', 'Series', 'Kids', 'Entertainment', 'Music', 'Documentary'];
 const LANGUAGES = ['All Languages', 'English', 'Yoruba', 'Hausa', 'Igbo', 'Spanish', 'French'];
@@ -100,11 +100,12 @@ export default function AllChannels({ q: initialQ = '', fastMode = true, onToggl
   }, [busy, more, items.length]);
 
   const visibleItems = useMemo(() => {
-    if (!favOnly) return items;
+    const reported = getReportedSet();
+    if (!favOnly) return items.filter((c) => !reported.has(c.id));
     const term = q.trim().toLowerCase();
     const favList = getFavs();
     return favList.filter(
-      (c) => (!cc || c.cc === cc) && (!term || c.name.toLowerCase().includes(term))
+      (c) => !reported.has(c.id) && (!cc || c.cc === cc) && (!term || c.name.toLowerCase().includes(term))
     );
   }, [favOnly, items, q, cc, favIds]);
 

@@ -1,9 +1,9 @@
-const CACHE_NAME = 'shackurah-tv-v1';
+const CACHE_NAME = 'shackurah-tv-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/']).catch(() => {}))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/manifest.webmanifest']).catch(() => {}))
   );
 });
 
@@ -21,11 +21,18 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Only cache same-origin app shell & /api/channels responses; never cache external live .m3u8/.ts segments
+  // Only cache same-origin app shell, manifest, icons, and static JS/CSS.
+  // Explicitly DO NOT cache /api/stream, .m3u8 playlists, or .ts video segments.
   if (url.origin !== self.location.origin) return;
+  if (
+    url.pathname.startsWith('/api/stream') ||
+    url.pathname.endsWith('.m3u8') ||
+    url.pathname.endsWith('.ts')
+  ) {
+    return;
+  }
 
   if (
-    url.pathname.startsWith('/api/channels') ||
     url.pathname === '/' ||
     url.pathname === '/manifest.webmanifest' ||
     url.pathname.endsWith('.png') ||

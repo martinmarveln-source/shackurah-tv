@@ -1,15 +1,31 @@
 export const dynamic = 'force-dynamic';
 
-const BLOCKED_HOST = /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0|\[::1\])/i;
+const ALLOWED_REFERER = /(shackurahtv\.name\.ng|shackurah-tv2\.vercel\.app|localhost)/i;
+const PRIVATE_HOST =
+  /^(localhost|127\.0\.0\.1|0\.0\.0\.0|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|\[?::1\]?|.*\.local)$/i;
+const ALLOWED_EXT = /\.(m3u8|ts|mp4|m3u|aac|mpd)$/i;
 
-function isAllowedUrl(raw) {
+function isAllowedReferer(req) {
+  const referer = req.headers.get('referer') || '';
+  if (!referer) return false;
+  return ALLOWED_REFERER.test(referer);
+}
+
+function validateStreamUrl(raw) {
   try {
     const u = new URL(raw);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
-    if (BLOCKED_HOST.test(u.hostname)) return false;
-    return true;
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+      return { ok: false, reason: 'Invalid protocol' };
+    }
+    if (PRIVATE_HOST.test(u.hostname)) {
+      return { ok: false, reason: 'Blocked private host' };
+    }
+    if (!ALLOWED_EXT.test(u.pathname)) {
+      return { ok: false, reason: 'Unsupported stream extension' };
+    }
+    return { ok: true, url: u };
   } catch {
-    return false;
+    return { ok: false, reason: 'Invalid stream URL' };
   }
 }
 
@@ -36,37 +52,56 @@ function rewriteM3u8(text, baseUrl) {
     .join('\n');
 }
 
-export async function OPTIONS() {
+export async function OPTIONS(req) {
+  if (!isAllowedReferer(req)) {
+    return new Response('Forbidden', { status: 403 });
+  }
   return new Response(null, {
     status: 204,
     headers: {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': '*',
+      'Access-Control-Allow-Headers': 'Range, Content-Type',
+      'X-Content-Type-Options': 'nosniff',
     },
   });
 }
 
 export async function GET(req) {
-  const target = new URL(req.url).searchParams.get('url') || '';
-  if (!isAllowedUrl(target)) {
-    return Response.json({ error: 'Invalid stream URL' }, { status: 400 });
+  if (!isAllowedReferer(req)) {
+    return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
 
+  const target = new URL(req.url).searchParams.get('url') || '';
+  const check = validateStreamUrl(target);
+  if (!check.ok) {
+    return Response.json({ error: check.reason }, { status: 400 });
+  }
+
+  const ctrl = new AbortController();
+  const timeout = setTimeout(() => ctrl.abort(), 12000);
+
   try {
+    const reqHeaders = {
+      'User-Agent': 'VLC/3.0.18 LibVLC/3.0.18',
+      Accept: '*/*',
+    };
+    const range = req.headers.get('range');
+    if (range) reqHeaders.Range = range;
+
     const upstream = await fetch(target, {
       redirect: 'follow',
-      signal: AbortSignal.timeout(12000),
-      headers: {
-        'User-Agent': 'VLC/3.0.18 LibVLC/3.0.18',
-        Accept: '*/*',
-      },
+      signal: ctrl.signal,
+      headers: reqHeaders,
     });
 
-    if (!upstream.ok) {
+    if (!upstream.ok && upstream.status !== 206) {
       return new Response('Upstream error', {
         status: upstream.status,
-        headers: { 'Access-Control-Allow-Origin': '*' },
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'X-Content-Type-Options': 'nosniff',
+        },
       });
     }
 
@@ -86,22 +121,35 @@ export async function GET(req) {
           'Content-Type': 'application/vnd.apple.mpegurl',
           'Access-Control-Allow-Origin': '*',
           'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
         },
       });
     }
 
+    const resHeaders = {
+      'Content-Type': upstream.headers.get('content-type') || 'video/mp2t',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    };
+    const contentRange = upstream.headers.get('content-range');
+    const acceptRanges = upstream.headers.get('accept-ranges');
+    if (contentRange) resHeaders['Content-Range'] = contentRange;
+    if (acceptRanges) resHeaders['Accept-Ranges'] = acceptRanges;
+
     return new Response(upstream.body, {
-      status: 200,
-      headers: {
-        'Content-Type': upstream.headers.get('content-type') || 'video/mp2t',
-        'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'no-store',
-      },
+      status: upstream.status === 206 ? 206 : 200,
+      headers: resHeaders,
     });
   } catch {
     return new Response('Stream unreachable', {
       status: 502,
-      headers: { 'Access-Control-Allow-Origin': '*' },
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'X-Content-Type-Options': 'nosniff',
+      },
     });
+  } finally {
+    clearTimeout(timeout);
   }
 }

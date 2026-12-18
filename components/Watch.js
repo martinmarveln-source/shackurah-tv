@@ -160,13 +160,13 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
   };
 
   const handleReportBroken = () => {
-    markBroken(id);
+    markBroken(id, name);
     offline.add(id);
     setReported(true);
-    showToast('Channel reported broken. Switching to next working channel...');
+    showToast('Thanks, this channel will be removed for you. For DMCA, go to DMCA page.');
     const next = relRef.current.find((c) => !isPremiumChannel(c) && !isBrokenChannel(c.id)) || relRef.current[0];
     if (next) {
-      setTimeout(() => router.replace(href(next)), 1200);
+      setTimeout(() => router.replace(href(next)), 1600);
     }
   };
 
@@ -290,7 +290,7 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
               disabled={reported}
               className="rounded-full border border-line bg-panel px-3.5 py-2 text-xs font-semibold text-white/85 transition hover:border-amber-400 hover:text-amber-300 disabled:opacity-50"
             >
-              {reported ? '🚩 Reported' : '🚩 Report Broken'}
+              {reported ? '⚠️ Reported' : '⚠️ Report Broken Channel'}
             </button>
 
             <button
