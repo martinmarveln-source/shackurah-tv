@@ -20,6 +20,11 @@ export default function PrivacyPage() {
         <p className="mt-2 text-xs text-white/50">Last updated: December 2026</p>
 
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-white/80">
+          <p className="rounded-xl border border-line bg-ink/70 p-4 text-white/85">
+            <strong>Cookie Consent - Last updated December 2026.</strong> We ask for your consent
+            before Monetag/ads cookies are loaded. If you Decline, ads will not load. You can
+            change your choice via <strong>Cookie Settings</strong> in the footer.
+          </p>
           <p>
             <strong>No Account or Personal Data Collection:</strong> Shackurah TV collects no
             personal account data, requires no login, and does not process or store any payment

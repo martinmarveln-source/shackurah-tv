@@ -1,8 +1,8 @@
 import './globals.css';
 import Link from 'next/link';
 import { Outfit } from 'next/font/google';
-import AccessGate from '../components/AccessGate';
 import MonetagPopunder from '../components/MonetagPopunder';
+import CookieConsent, { CookieSettingsButton } from '../components/CookieConsent';
 
 const font = Outfit({ subsets: ['latin'] });
 
@@ -40,10 +40,9 @@ export default function RootLayout({ children }) {
         <meta name="monetag" content="2c8a05b4e4c1e33576082f32818ec56a" />
       </head>
       <body className={`${font.className} flex min-h-screen flex-col bg-ink text-white`}>
-        <div className="flex-1">
-          <AccessGate>{children}</AccessGate>
-        </div>
+        <div className="flex-1">{children}</div>
         <MonetagPopunder />
+        <CookieConsent />
         <footer className="border-t border-line/80 bg-ink px-4 pb-24 pt-5 text-center text-xs text-white/50 sm:px-6 md:pb-6">
           <p className="mx-auto max-w-4xl leading-relaxed">
             © 2026 Shackurah TV. All rights reserved. Shackurah TV does not host any files on its
@@ -68,6 +67,8 @@ export default function RootLayout({ children }) {
             <Link href="/contact" className="hover:text-white hover:underline">
               Contact
             </Link>
+            <span aria-hidden="true">|</span>
+            <CookieSettingsButton />
           </nav>
         </footer>
       </body>

@@ -35,6 +35,7 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
   const [sleepLeft, setSleepLeft] = useState(0);
   const [epg, setEpg] = useState(null);
   const [reported, setReported] = useState(false);
+  const [adConsent, setAdConsent] = useState(false);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -58,10 +59,16 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
 
   useEffect(() => {
     setReported(isBrokenChannel(id));
+    try {
+      setAdConsent(localStorage.getItem('shackurah_cookie_consent') === 'accepted');
+    } catch {}
+    const onAccept = () => setAdConsent(true);
+    window.addEventListener('cookie-consent-accepted', onAccept);
     fetch(`/api/epg?${new URLSearchParams({ name, cat })}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setEpg(d))
       .catch(() => {});
+    return () => window.removeEventListener('cookie-consent-accepted', onAccept);
   }, [id, name, cat]);
 
   useEffect(() => {
@@ -159,6 +166,12 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
     }
   };
 
+  const handleWhatsAppShare = () => {
+    const url = typeof window !== 'undefined' ? window.location.href : 'https://www.shackurahtv.name.ng';
+    const text = `Watch ${name} live free on Shackurah TV: ${url}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
   const handleReportBroken = () => {
     markBroken(id, name);
     offline.add(id);
@@ -252,6 +265,14 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
 
             <button
               type="button"
+              onClick={handleWhatsAppShare}
+              className="rounded-full border border-emerald-500/40 bg-emerald-600/20 px-4 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-600/35 hover:text-white"
+            >
+              WhatsApp
+            </button>
+
+            <button
+              type="button"
               onClick={() => playerRef.current?.toggleRecording()}
               className="rounded-full border border-line bg-panel px-4 py-2 text-xs font-semibold text-white/85 transition hover:border-accent hover:text-white"
             >
@@ -310,14 +331,16 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
           </div>
         </div>
 
-        {/* Dedicated Ad Slot Below Player Only */}
-        <section
-          id="monetag-ad-slot"
-          aria-label="Sponsored"
-          className="mt-4 flex min-h-[72px] items-center justify-center rounded-xl border border-line/70 bg-panel/60 px-4 py-3 text-center text-xs text-white/40"
-        >
-          <span>Sponsored • Shackurah TV</span>
-        </section>
+        {/* Dedicated Ad Slot Below Player Only (Consent-Gated) */}
+        {adConsent && (
+          <section
+            id="monetag-ad-slot"
+            aria-label="Sponsored"
+            className="mt-4 flex min-h-[72px] items-center justify-center rounded-xl border border-line/70 bg-panel/60 px-4 py-3 text-center text-xs text-white/40"
+          >
+            <span>Sponsored • Shackurah TV</span>
+          </section>
+        )}
 
         {/* Up Next: 10 channels from same category */}
         <section className="mt-6">

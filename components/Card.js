@@ -1,14 +1,20 @@
 'use client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Logo from './Logo';
-import { countryFlag, href, isNigerianChannel, isPremiumChannel } from '../lib/store';
+import { countryFlag, href, isNigerianChannel, isPremiumChannel, isRecentlyWorking } from '../lib/store';
 
 export default function Card({ c, row, progress, onRemove }) {
+  const [live, setLive] = useState(false);
   const isNg = isNigerianChannel(c);
   const isPremium = isPremiumChannel(c);
   const ccCode = c.cc ? c.cc.toUpperCase() : isNg ? 'NG' : '';
   const flag = ccCode ? countryFlag(ccCode) : '';
   const catBadge = c.catLabel || (c.cat && c.cat !== 'all' ? c.cat : '');
+
+  useEffect(() => {
+    setLive(isRecentlyWorking(c.id));
+  }, [c.id]);
 
   return (
     <div className={`group relative ${row ? 'w-44 shrink-0 snap-start sm:w-52' : 'w-full'}`}>
@@ -36,6 +42,16 @@ export default function Card({ c, row, progress, onRemove }) {
           {isPremium && (
             <span className="pointer-events-none absolute bottom-2 left-2 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-black shadow">
               💎 Premium - May Not Play
+            </span>
+          )}
+
+          {live && (
+            <span
+              title="Verified playing recently"
+              className="pointer-events-none absolute right-2 top-2 flex items-center gap-1 rounded bg-emerald-600/90 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-white" />
+              Live
             </span>
           )}
 

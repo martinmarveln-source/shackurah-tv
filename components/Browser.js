@@ -385,6 +385,32 @@ export default function Browser() {
                   </span>
                 </div>
               </div>
+
+              <div>
+                <p className="mb-2 px-2 text-[11px] font-bold uppercase tracking-wider text-white/40">
+                  Community
+                </p>
+                <div className="space-y-1.5 text-xs">
+                  <a
+                    href="https://www.facebook.com/shackurah/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded-xl border border-line bg-panel/60 px-3 py-2 font-medium text-white/85 transition hover:border-accent hover:text-white"
+                  >
+                    <span>📘 Follow Shackurah on Facebook</span>
+                    <span className="text-white/40">↗</span>
+                  </a>
+                  <a
+                    href="https://www.youtube.com/@shackurah"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded-xl border border-line bg-panel/60 px-3 py-2 font-medium text-white/85 transition hover:border-accent hover:text-white"
+                  >
+                    <span>▶️ Subscribe on YouTube</span>
+                    <span className="text-white/40">↗</span>
+                  </a>
+                </div>
+              </div>
             </div>
           </aside>
         </div>
