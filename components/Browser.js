@@ -63,6 +63,10 @@ export default function Browser() {
   const [workingVersion, setWorkingVersion] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isIos, setIsIos] = useState(false);
+  const [installed, setInstalled] = useState(false);
+  const [showIosTip, setShowIosTip] = useState(false);
 
   const sentinel = useRef(null);
   const searchInput = useRef(null);
@@ -71,6 +75,21 @@ export default function Browser() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
+    const standalone =
+      window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    setInstalled(standalone);
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+    setIsIos(ios);
+    const onPrompt = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onInstalled = () => {
+      setInstalled(true);
+      setInstallPrompt(null);
+    };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
     const updateNet = () => setIsOffline(!navigator.onLine);
     updateNet();
     window.addEventListener('online', updateNet);
@@ -84,10 +103,24 @@ export default function Browser() {
       }
     } catch {}
     return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
       window.removeEventListener('online', updateNet);
       window.removeEventListener('offline', updateNet);
     };
   }, []);
+
+  const handleInstall = async () => {
+    if (installPrompt) {
+      installPrompt.prompt();
+      const res = await installPrompt.userChoice.catch(() => null);
+      if (res?.outcome === 'accepted') setInstallPrompt(null);
+      return;
+    }
+    if (isIos) {
+      setShowIosTip(true);
+    }
+  };
 
   useEffect(() => {
     setFav(getFavs());
@@ -197,7 +230,7 @@ export default function Browser() {
     return list.filter((c) => {
       if (sub !== 'All' && c.sub !== sub) return false;
       if (q && !c.name.toLowerCase().includes(q.toLowerCase())) return false;
-      if (fastMode && workingVersion >= 0 && isPremiumChannel(c) && !isRecentlyWorking(c.id, 5000)) return false;
+      if (fastMode && workingVersion >= 0 && !isRecentlyWorking(c.id, 5000)) return true;
       return true;
     });
   }, [list, q, sub, fastMode, workingVersion]);
@@ -377,6 +410,17 @@ export default function Browser() {
           </div>
 
           <div className="flex items-center gap-2">
+            {!installed && (installPrompt || isIos) && (
+              <button
+                type="button"
+                onClick={handleInstall}
+                className="flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-white shadow transition hover:bg-red-600"
+              >
+                <span>📲</span>
+                <span>Install</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={toggleFastMode}
@@ -448,6 +492,20 @@ export default function Browser() {
       </header>
 
       <main className="w-full px-4 pt-4 sm:px-6 lg:px-8">
+        {showIosTip && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-accent/50 bg-panel p-3.5 text-xs text-white shadow-lg sm:text-sm">
+            <span>
+              📲 To install <strong>Shackurah TV</strong> on iPhone/iPad: tap the <strong>Share</strong> button in Safari, then tap <strong>&ldquo;Add to Home Screen&rdquo;</strong>.
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowIosTip(false)}
+              className="shrink-0 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold text-white hover:bg-accent"
+            >
+              Got it
+            </button>
+          </div>
+        )}
         {isOffline && (
           <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-medium text-amber-200 sm:text-sm">
             Offline Mode — Browsing cached channels &amp; favorites. Live TV video streams require an internet connection.

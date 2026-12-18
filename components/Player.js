@@ -26,6 +26,79 @@ const Player = forwardRef(function Player({ src, poster, name, onOffline, onPlay
   const [hasLevels, setHasLevels] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recSec, setRecSec] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [brightness, setBrightness] = useState(1);
+  const [pipActive, setPipActive] = useState(false);
+
+  const togglePiP = async () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        setPipActive(false);
+      } else if (document.pictureInPictureEnabled && vid.requestPictureInPicture) {
+        await vid.requestPictureInPicture();
+        setPipActive(true);
+      } else if (vid.webkitSetPresentationMode) {
+        const next = vid.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture';
+        vid.webkitSetPresentationMode(next);
+        setPipActive(next === 'picture-in-picture');
+      } else {
+        onRecordError?.('Picture-in-Picture is not supported in this browser.');
+      }
+    } catch {
+      onRecordError?.('Could not start Picture-in-Picture.');
+    }
+  };
+
+  const pauseStream = () => {
+    try {
+      videoRef.current?.pause();
+    } catch {}
+  };
+
+  const changeVolume = (next) => {
+    const clamped = Math.max(0, Math.min(1, Number(next)));
+    setVolume(clamped);
+    setMuted(clamped === 0);
+    if (videoRef.current) {
+      videoRef.current.volume = clamped;
+      videoRef.current.muted = clamped === 0;
+    }
+  };
+
+  const toggleMute = () => {
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    if (videoRef.current) {
+      videoRef.current.muted = nextMuted;
+      if (!nextMuted && volume === 0) {
+        setVolume(0.5);
+        videoRef.current.volume = 0.5;
+      }
+    }
+  };
+
+  const changeBrightness = (next) => {
+    setBrightness(Math.max(0.3, Math.min(1.5, Number(next))));
+  };
+
+  const skipBy = (seconds) => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    try {
+      const target = vid.currentTime + seconds;
+      if (vid.seekable && vid.seekable.length > 0) {
+        const minT = vid.seekable.start(0);
+        const maxT = vid.seekable.end(vid.seekable.length - 1);
+        vid.currentTime = Math.max(minT, Math.min(maxT, target));
+      } else {
+        vid.currentTime = Math.max(0, target);
+      }
+    } catch {}
+  };
 
   const toggleFullscreen = async () => {
     const wrap = wrapRef.current;
@@ -102,7 +175,7 @@ const Player = forwardRef(function Player({ src, poster, name, onOffline, onPlay
     return () => clearInterval(iv);
   }, [recording]);
 
-  useImperativeHandle(ref, () => ({ toggleFullscreen, toggleRecording, recording }));
+  useImperativeHandle(ref, () => ({ toggleFullscreen, toggleRecording, togglePiP, pauseStream, recording }));
 
   useEffect(() => {
     let hls;
@@ -136,7 +209,11 @@ const Player = forwardRef(function Player({ src, poster, name, onOffline, onPlay
       offlineCb.current?.();
     };
 
-    timer = setTimeout(fail, 5000); // 5-second stream test
+    timer = setTimeout(fail, 6500); // stream connection timeout
+
+    const proxySrc = `/api/stream?url=${encodeURIComponent(src)}`;
+    const initialSrc = src.startsWith('http://') ? proxySrc : src;
+    let triedProxy = src.startsWith('http://');
 
     import('hls.js').then(({ default: Hls }) => {
       if (dead) return;
@@ -153,7 +230,7 @@ const Player = forwardRef(function Player({ src, poster, name, onOffline, onPlay
           fragLoadingMaxRetry: 2,
         });
         hlsRef.current = hls;
-        hls.loadSource(src);
+        hls.loadSource(initialSrc);
         hls.attachMedia(el);
         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
           const levels = data?.levels || [];
@@ -161,7 +238,6 @@ const Player = forwardRef(function Player({ src, poster, name, onOffline, onPlay
             .map((l, idx) => ({ l, idx }))
             .filter(({ l }) => (l.width || 0) > 0 || (l.height || 0) > 0 || Boolean(l.videoCodec));
           setHasLevels(videoLevels.length > 1);
-          // Avoid starting on an audio-only variant when video variants are available
           if (videoLevels.length > 0 && levels[hls.currentLevel] && !levels[hls.currentLevel].width) {
             const preferred = videoLevels.find(({ l }) => (l.height || 0) >= 480) || videoLevels[0];
             hls.currentLevel = preferred.idx;
@@ -171,15 +247,33 @@ const Player = forwardRef(function Player({ src, poster, name, onOffline, onPlay
         hls.on(Hls.Events.FRAG_BUFFERED, ok);
         hls.on(Hls.Events.ERROR, (_, d) => {
           if (!d.fatal) return;
+          if (!triedProxy && !done) {
+            triedProxy = true;
+            clearTimeout(timer);
+            timer = setTimeout(fail, 6500);
+            hls.loadSource(proxySrc);
+            return;
+          }
           if (d.type === Hls.ErrorTypes.MEDIA_ERROR && tries++ < 2) return hls.recoverMediaError();
           if (d.type === Hls.ErrorTypes.NETWORK_ERROR && tries++ < 1) return hls.startLoad();
           if (done) setState('offline');
           else fail();
         });
       } else {
-        el.src = src; // Safari native HLS
+        const onNativeError = () => {
+          if (!triedProxy && !done) {
+            triedProxy = true;
+            clearTimeout(timer);
+            timer = setTimeout(fail, 6500);
+            el.src = proxySrc;
+            el.play().catch(() => {});
+            return;
+          }
+          fail();
+        };
+        el.src = initialSrc; // Safari native HLS
         el.addEventListener('playing', ok);
-        el.addEventListener('error', fail);
+        el.addEventListener('error', onNativeError);
         el.play().catch(() => {});
       }
     });
@@ -226,11 +320,19 @@ const Player = forwardRef(function Player({ src, poster, name, onOffline, onPlay
   const secs = String(recSec % 60).padStart(2, '0');
 
   return (
-    <div
-      ref={wrapRef}
-      className="relative aspect-video max-h-[72vh] w-full overflow-hidden bg-black md:rounded-2xl [&:fullscreen]:max-h-none [&:fullscreen]:rounded-none"
-    >
-      <video ref={videoRef} controls playsInline autoPlay className="h-full w-full" />
+    <div className="w-full">
+      <div
+        ref={wrapRef}
+        className="relative aspect-video max-h-[72vh] w-full overflow-hidden bg-black md:rounded-2xl [&:fullscreen]:max-h-none [&:fullscreen]:rounded-none"
+      >
+        <video
+          ref={videoRef}
+          controls
+          playsInline
+          autoPlay
+          style={{ filter: `brightness(${brightness})` }}
+          className="h-full w-full"
+        />
 
       {recording && (
         <div className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full bg-accent px-3 py-1 text-xs font-bold text-white shadow-lg">
@@ -267,6 +369,17 @@ const Player = forwardRef(function Player({ src, poster, name, onOffline, onPlay
             {q.label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={togglePiP}
+          disabled={state !== 'playing'}
+          title="Picture-in-Picture"
+          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-40 ${
+            pipActive ? 'bg-accent text-white' : 'bg-white/10 text-white hover:bg-accent'
+          }`}
+        >
+          PiP
+        </button>
         <button
           type="button"
           onClick={toggleFullscreen}
@@ -307,6 +420,102 @@ const Player = forwardRef(function Player({ src, poster, name, onOffline, onPlay
           </div>
         </div>
       )}
+      </div>
+
+      {/* Skip, Volume & Brightness Control Bar */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-panel/90 px-3 py-2 text-xs text-white">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => skipBy(-10)}
+            className="rounded-lg border border-line bg-ink px-2.5 py-1 font-semibold hover:border-accent"
+          >
+            ⏪ -10s
+          </button>
+          <button
+            type="button"
+            onClick={() => skipBy(10)}
+            className="rounded-lg border border-line bg-ink px-2.5 py-1 font-semibold hover:border-accent"
+          >
+            +10s ⏩
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label="Toggle mute"
+              className="rounded border border-line bg-ink px-2 py-0.5 font-semibold hover:border-accent"
+            >
+              {muted || volume === 0 ? '🔇' : '🔊'}
+            </button>
+            <button
+              type="button"
+              onClick={() => changeVolume(volume - 0.1)}
+              aria-label="Decrease volume"
+              className="rounded border border-line bg-ink px-2 py-0.5 font-bold hover:border-accent"
+            >
+              -
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={muted ? 0 : volume}
+              onChange={(e) => changeVolume(e.target.value)}
+              aria-label="Volume"
+              className="w-16 accent-[#E50914] sm:w-20"
+            />
+            <button
+              type="button"
+              onClick={() => changeVolume(volume + 0.1)}
+              aria-label="Increase volume"
+              className="rounded border border-line bg-ink px-2 py-0.5 font-bold hover:border-accent"
+            >
+              +
+            </button>
+            <span className="w-8 text-right text-[11px] text-white/70">
+              {Math.round((muted ? 0 : volume) * 100)}%
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span title="Brightness">☀️</span>
+            <button
+              type="button"
+              onClick={() => changeBrightness(brightness - 0.1)}
+              aria-label="Decrease brightness"
+              className="rounded border border-line bg-ink px-2 py-0.5 font-bold hover:border-accent"
+            >
+              -
+            </button>
+            <input
+              type="range"
+              min="0.3"
+              max="1.5"
+              step="0.05"
+              value={brightness}
+              onChange={(e) => changeBrightness(e.target.value)}
+              aria-label="Brightness"
+              className="w-16 accent-[#E50914] sm:w-20"
+            />
+            <button
+              type="button"
+              onClick={() => changeBrightness(brightness + 0.1)}
+              aria-label="Increase brightness"
+              className="rounded border border-line bg-ink px-2 py-0.5 font-bold hover:border-accent"
+            >
+              +
+            </button>
+            <span className="w-9 text-right text-[11px] text-white/70">
+              {Math.round(brightness * 100)}%
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 });

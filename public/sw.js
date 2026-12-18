@@ -24,7 +24,13 @@ self.addEventListener('fetch', (event) => {
   // Only cache same-origin app shell & /api/channels responses; never cache external live .m3u8/.ts segments
   if (url.origin !== self.location.origin) return;
 
-  if (url.pathname.startsWith('/api/channels') || url.pathname === '/' || url.pathname.startsWith('/_next/static/')) {
+  if (
+    url.pathname.startsWith('/api/channels') ||
+    url.pathname === '/' ||
+    url.pathname === '/manifest.webmanifest' ||
+    url.pathname.endsWith('.png') ||
+    url.pathname.startsWith('/_next/static/')
+  ) {
     event.respondWith(
       fetch(req)
         .then((res) => {

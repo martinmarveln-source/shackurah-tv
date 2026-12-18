@@ -10,9 +10,11 @@ import {
   getFastMode,
   getFavs,
   href,
+  isBrokenChannel,
   isNigerianChannel,
   isPremiumChannel,
   isRecentlyWorking,
+  markBroken,
   markWorking,
   saveProgress,
   toggleFav,
@@ -29,6 +31,10 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
   const [fav, setFav] = useState(false);
   const [toast, setToast] = useState('');
   const [fastMode, setFastMode] = useState(false);
+  const [sleepMin, setSleepMin] = useState(0);
+  const [sleepLeft, setSleepLeft] = useState(0);
+  const [epg, setEpg] = useState(null);
+  const [reported, setReported] = useState(false);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -51,6 +57,35 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
   }, [id, name, logo, cat, sub]);
 
   useEffect(() => {
+    setReported(isBrokenChannel(id));
+    fetch(`/api/epg?${new URLSearchParams({ name, cat })}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setEpg(d))
+      .catch(() => {});
+  }, [id, name, cat]);
+
+  useEffect(() => {
+    if (!sleepMin) {
+      setSleepLeft(0);
+      return;
+    }
+    setSleepLeft(sleepMin * 60);
+    const iv = setInterval(() => {
+      setSleepLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(iv);
+          setSleepMin(0);
+          playerRef.current?.pauseStream();
+          showToast('Sleep timer finished — playback paused.');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [sleepMin]);
+
+  useEffect(() => {
     fetch(`/api/channels?cat=${cat}`)
       .then((r) => r.json())
       .then((d) => setRel(Array.isArray(d.channels) ? d.channels : []))
@@ -58,7 +93,7 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
   }, [cat]);
 
   const upNext = useMemo(() => {
-    const candidates = rel.filter((c) => c.id !== id && !offline.has(c.id));
+    const candidates = rel.filter((c) => c.id !== id && !offline.has(c.id) && !isBrokenChannel(c.id));
     if (fastMode) {
       const workingFirst = [
         ...candidates.filter((c) => isRecentlyWorking(c.id)),
@@ -124,7 +159,20 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
     }
   };
 
+  const handleReportBroken = () => {
+    markBroken(id);
+    offline.add(id);
+    setReported(true);
+    showToast('Channel reported broken. Switching to next working channel...');
+    const next = relRef.current.find((c) => !isPremiumChannel(c) && !isBrokenChannel(c.id)) || relRef.current[0];
+    if (next) {
+      setTimeout(() => router.replace(href(next)), 1200);
+    }
+  };
+
   const isNg = isNigerianChannel({ id, name, cat, sub });
+  const sleepMinsLeft = Math.floor(sleepLeft / 60);
+  const sleepSecsLeft = String(sleepLeft % 60).padStart(2, '0');
 
   return (
     <main className="min-h-screen bg-ink pb-12 text-white">
@@ -168,10 +216,19 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
               <p className="mt-0.5 text-xs capitalize text-white/60">
                 {cat} {sub ? `• ${sub}` : ''} • Shackurah TV
               </p>
+              {epg && (
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-white/80">
+                  <span className="inline-flex items-center gap-1 rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-accent">
+                    ● Now Playing
+                  </span>
+                  <span className="font-medium">{epg.program}</span>
+                  <span className="text-white/50">({epg.slot})</span>
+                </p>
+              )}
             </div>
           </div>
 
-          {/* Action Buttons: Favorite ❤️, Share, Fullscreen, Back */}
+          {/* Action Buttons: Favorite ❤️, Share, Record, PiP, Sleep, Report, Fullscreen, Back */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -203,6 +260,41 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
 
             <button
               type="button"
+              onClick={() => playerRef.current?.togglePiP()}
+              className="rounded-full border border-line bg-panel px-4 py-2 text-xs font-semibold text-white/85 transition hover:border-accent hover:text-white"
+            >
+              📺 PiP
+            </button>
+
+            <select
+              value={sleepMin}
+              onChange={(e) => setSleepMin(Number(e.target.value))}
+              aria-label="Sleep Timer"
+              className="rounded-full border border-line bg-panel px-3.5 py-2 text-xs font-semibold text-white/85 outline-none transition hover:border-accent"
+            >
+              <option value={0}>⏲️ Sleep: Off</option>
+              <option value={15}>⏲️ Sleep: 15m</option>
+              <option value={30}>⏲️ Sleep: 30m</option>
+              <option value={60}>⏲️ Sleep: 60m</option>
+            </select>
+
+            {sleepLeft > 0 && (
+              <span className="rounded-full bg-accent/20 px-2.5 py-1 text-[11px] font-bold text-accent">
+                ⏲️ {sleepMinsLeft}:{sleepSecsLeft}
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={handleReportBroken}
+              disabled={reported}
+              className="rounded-full border border-line bg-panel px-3.5 py-2 text-xs font-semibold text-white/85 transition hover:border-amber-400 hover:text-amber-300 disabled:opacity-50"
+            >
+              {reported ? '🚩 Reported' : '🚩 Report Broken'}
+            </button>
+
+            <button
+              type="button"
               onClick={() => playerRef.current?.toggleFullscreen()}
               className="rounded-full border border-line bg-panel px-4 py-2 text-xs font-semibold text-white/85 transition hover:border-white/30 hover:text-white"
             >
@@ -217,6 +309,15 @@ export default function Watch({ id, src, name, logo, cat, sub, cc = '', premium 
             </Link>
           </div>
         </div>
+
+        {/* Dedicated Ad Slot Below Player Only */}
+        <section
+          id="monetag-ad-slot"
+          aria-label="Sponsored"
+          className="mt-4 flex min-h-[72px] items-center justify-center rounded-xl border border-line/70 bg-panel/60 px-4 py-3 text-center text-xs text-white/40"
+        >
+          <span>Sponsored • Shackurah TV</span>
+        </section>
 
         {/* Up Next: 10 channels from same category */}
         <section className="mt-6">
